@@ -13,11 +13,11 @@
   body{margin:0;font:14px/1.5 system-ui,"Microsoft YaHei","PingFang SC",sans-serif;color:var(--ink);background:#fff}
   main{max-width:1180px;margin:0 auto;padding:22px 20px 40px}
   h1{font-size:17px;font-weight:600;margin:0 0 18px}
-  .layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px;align-items:start}
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px;align-items:start;min-width:0}
   @media (max-width:880px){.layout{grid-template-columns:1fr}}
-  .stage{border:1px solid var(--line);border-radius:8px;padding:8px;background:#fafbfc;overflow:hidden}
-  .stage svg{display:block;width:100%;height:auto}
-  .panel{display:flex;flex-direction:column;gap:16px}
+  .stage{border:1px solid var(--line);border-radius:8px;padding:8px;background:#fafbfc;overflow:hidden;min-width:0}
+  .stage svg{display:block;width:100%!important;height:auto;max-width:100%}
+  .panel{display:flex;flex-direction:column;gap:16px;min-width:0}
   .group{display:flex;flex-direction:column;gap:7px}
   .group>.lbl{font-size:12px;color:var(--mute)}
   .seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
@@ -175,9 +175,10 @@ function render() {
   const AI = state.W - DP;
 
   // 画布范围
-  const xMin = -42, xMax = Math.max(state.L, total) + 30;
-  const yMin = -22, yMax = state.W + 26;
-  const availW = Math.max(320, svg.parentElement.clientWidth - 16);
+  const availW = Math.max(280, svg.parentElement.clientWidth - 16);
+  const compact = availW < 560;
+  const xMin = compact ? -8 : -42, xMax = Math.max(state.L, total) + (compact ? 8 : 30);
+  const yMin = compact ? -10 : -22, yMax = state.W + (compact ? 20 : 26);
   const k = Math.min(availW / (xMax - xMin), 620 / (yMax - yMin));
   const pw = (xMax - xMin) * k, ph = (yMax - yMin) * k;
   const X = x => (x - xMin) * k;
@@ -257,16 +258,18 @@ function render() {
   }
 
   // 并排总宽
-  if (has && state.mode === 'side') {
+  if (!compact && has && state.mode === 'side') {
     line(0, -6, TW, -6, { arrow: true, color: '#9aa1ab' });
     label(TW / 2, -7.6, `并排总宽 ${num(TW)} cm`, { size: fsS, fill: '#2c46c9', bold: true });
   }
   // 墙长
-  line(0, -12.2, state.L, -12.2, { arrow: true, color: '#c9ced6' });
-  label(state.L / 2, -13.6, `可用墙面 ${num(state.L)} cm`, { size: fsS, fill: '#8a919c' });
+  if (!compact) {
+    line(0, -12.2, state.L, -12.2, { arrow: true, color: '#c9ced6' });
+    label(state.L / 2, -13.6, `可用墙面 ${num(state.L)} cm`, { size: fsS, fill: '#8a919c' });
+  }
 
   // 深度
-  if (has) {
+  if (!compact && has) {
     line(-9, REAR, -9, REAR + m0.d, { arrow: true, color: dcolor(m0) });
     label(-10.5, REAR + m0.d / 2, `${m0.name} ${num(m0.d)}`, { anchor: 'end', size: fsS, fill: dcolor(m0), bold: true });
     if (machines.length > 1) {
@@ -279,19 +282,25 @@ function render() {
         label(TW + 16.5, REAR + shallowM.d + diff / 2 + 1, `凸出 ${num(diff)}`, { anchor: 'start', size: fsS, fill: '#c2410c', bold: true });
       }
     }
-  } else if (washerM) {
+  } else if (!compact && washerM) {
     line(washerM.x - 3.5, REAR, washerM.x - 3.5, REAR + washerM.d, { arrow: true, color: '#3f5f95' });
     label(washerM.x - 5, REAR + washerM.d / 2, `洗衣机 ${num(washerM.d)}`, { anchor: 'end', size: fsS, fill: '#3f5f95', bold: true });
   }
 
   // 走廊净宽
-  line(state.L + 9, 0, state.L + 9, state.W, { arrow: true });
-  label(state.L + 11, state.W / 2, `净宽 ${num(state.W)}`, { anchor: 'start', size: fsS });
+  if (!compact) {
+    line(state.L + 9, 0, state.L + 9, state.W, { arrow: true });
+    label(state.L + 11, state.W / 2, `净宽 ${num(state.W)}`, { anchor: 'start', size: fsS });
+  }
 
   // 过道
   if (shown.length && AI > 0) {
-    line(state.L + 2.5, DP, state.L + 2.5, state.W, { arrow: true, color: '#2e7d4f' });
-    label(state.L + 4, DP + AI / 2, `过道 ${num(AI)} cm`, { anchor: 'start', size: fsS, fill: '#2e7d4f', bold: true });
+    if (compact) {
+      label(2, DP + AI / 2, `过道 ${num(AI)} cm`, { anchor: 'start', size: fsS, fill: '#2e7d4f', bold: true });
+    } else {
+      line(state.L + 2.5, DP, state.L + 2.5, state.W, { arrow: true, color: '#2e7d4f' });
+      label(state.L + 4, DP + AI / 2, `过道 ${num(AI)} cm`, { anchor: 'start', size: fsS, fill: '#2e7d4f', bold: true });
+    }
   } else if (shown.length) {
     label(state.L / 2, (DP + state.W) / 2, '过道被占满', { fill: '#d93025', bold: true });
   }
@@ -453,6 +462,9 @@ render();
 </script>
 </body>
 </html>
+
+
+
 
 
 
