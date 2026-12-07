@@ -35,7 +35,7 @@
   tbody tr[aria-selected="true"]{background:#eef2ff}
   tbody tr[aria-selected="true"] td{font-weight:600}
   td.num{text-align:right;font-variant-numeric:tabular-nums}
-  td.go{text-align:right;width:34px}
+  td.go{text-align:right;width:42px}
   td.go a{color:#c8202e;text-decoration:none;font-size:12px;white-space:nowrap;padding:4px 0 4px 6px}
   .out{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;border-top:1px solid #eceff3;padding-top:12px;font-size:12.5px}
   .out div span{display:block;color:var(--mute);font-size:11.5px}
@@ -137,17 +137,19 @@ const state = { mode: 'side', side: 'left', angle: 90, W: 114, L: 180, i: 1, sho
 const $ = id => document.getElementById(id);
 const num = n => (Math.round(n * 10) / 10).toString();
 
-function jdOpen(sku, ev) {
-  const web = 'https://item.m.jd.com/product/' + sku + '.html';
+function jdOpen(name, ev) {
+  const web = 'https://search.jd.com/Search?keyword=' + encodeURIComponent(name) + '&enc=utf-8';
   ev.stopPropagation();
   if (!/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) return;
   ev.preventDefault();
-  const params = encodeURIComponent(JSON.stringify({ category: 'jump', des: 'productDetail', skuId: sku }));
+  const params = encodeURIComponent(JSON.stringify({
+    category: 'jump', des: 'search', keyWord: name, keyword: name
+  }));
   const t0 = Date.now();
   window.location.href = 'openapp.jdmobile://virtual?params=' + params;
   setTimeout(() => {
     if (Date.now() - t0 < 1500 && !document.hidden) window.location.href = web;
-  }, 800);
+  }, 900);
 }
 
 function buildTable() {
@@ -156,10 +158,11 @@ function buildTable() {
   DRYERS.forEach((d, i) => {
     const tr = document.createElement('tr');
     tr.setAttribute('aria-selected', String(i === state.i));
+    const searchUrl = 'https://search.jd.com/Search?keyword=' + encodeURIComponent(d.name) + '&enc=utf-8';
     tr.innerHTML = `<td>${d.name}</td><td class="num">${num(d.d)}</td>`
-      + `<td class="go"><a href="https://item.m.jd.com/product/${d.sku}.html" target="_blank" rel="noopener">京东</a></td>`;
+      + `<td class="go"><a href="${searchUrl}" target="_blank" rel="noopener">搜索</a></td>`;
     tr.onclick = () => { state.i = i; buildTable(); render(); };
-    tr.querySelector('a').addEventListener('click', ev => jdOpen(d.sku, ev));
+    tr.querySelector('a').addEventListener('click', ev => jdOpen(d.name, ev));
     tb.appendChild(tr);
   });
 }
@@ -499,6 +502,7 @@ render();
 </script>
 </body>
 </html>
+
 
 
 
