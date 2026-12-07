@@ -177,8 +177,8 @@ function render() {
   // 画布范围
   const availW = Math.max(280, svg.parentElement.clientWidth - 16);
   const compact = availW < 560;
-  const xMin = compact ? -8 : -42, xMax = Math.max(state.L, total) + (compact ? 8 : 30);
-  const yMin = compact ? -10 : -22, yMax = state.W + (compact ? 20 : 26);
+  const xMin = compact ? -4 : -42, xMax = Math.max(state.L, total) + (compact ? 4 : 30);
+  const yMin = compact ? -24 : -22, yMax = state.W + (compact ? 20 : 26);
   const k = Math.min(availW / (xMax - xMin), 620 / (yMax - yMin));
   const pw = (xMax - xMin) * k, ph = (yMax - yMin) * k;
   const X = x => (x - xMin) * k;
@@ -209,6 +209,13 @@ function render() {
     'font-size': o.size || fsS, fill: o.fill || '#4b5563',
     'font-weight': o.bold ? 600 : 400, 'dominant-baseline': o.base || 'auto',
     'paint-order': 'stroke', stroke: '#fff', 'stroke-width': 3, 'stroke-linejoin': 'round'
+  }, t);
+  const labelV = (x, y, t, o = {}) => el('text', {
+    x: X(x), y: Y(y), 'text-anchor': 'middle',
+    'font-size': o.size || fsS, fill: o.fill || '#4b5563',
+    'font-weight': o.bold ? 600 : 400,
+    'paint-order': 'stroke', stroke: '#fff', 'stroke-width': 3, 'stroke-linejoin': 'round',
+    transform: `rotate(-90 ${X(x)} ${Y(y)})`
   }, t);
   const line = (x1, y1, x2, y2, o = {}) => el('line', {
     x1: X(x1), y1: Y(y1), x2: X(x2), y2: Y(y2),
@@ -253,23 +260,34 @@ function render() {
       x: X(m.x), y: Y(REAR), width: m.w * k, height: m.d * k,
       fill: m.fill, stroke: '#2b2f36', 'stroke-width': 1.4, rx: 2
     });
-    label(m.x + m.w / 2, REAR + m.d / 2 - 1.2, m.name, { bold: true, fill: '#1d2129', size: fs });
-    label(m.x + m.w / 2, REAR + m.d / 2 + 3.4, `宽 ${num(m.w)}`, { size: fsS });
+    const mcx = m.x + m.w / 2, mcy = REAR + m.d / 2;
+    if (compact) {
+      label(mcx, mcy - 7, m.name, { bold: true, fill: '#1d2129', size: fs });
+      label(mcx, mcy, `宽 ${num(m.w)}`, { size: fsS });
+      label(mcx, mcy + 7, `深 ${num(m.d)}`, { size: fsS });
+    } else {
+      label(mcx, mcy - 1.2, m.name, { bold: true, fill: '#1d2129', size: fs });
+      label(mcx, mcy + 3.4, `宽 ${num(m.w)}`, { size: fsS });
+    }
   }
 
   // 并排总宽
-  if (!compact && has && state.mode === 'side') {
-    line(0, -6, TW, -6, { arrow: true, color: '#9aa1ab' });
-    label(TW / 2, -7.6, `并排总宽 ${num(TW)} cm`, { size: fsS, fill: '#2c46c9', bold: true });
+  if (has && state.mode === 'side') {
+    line(0, -6.5, TW, -6.5, { arrow: true, color: '#9aa1ab' });
+    label(TW / 2, -8.1, `并排总宽 ${num(TW)} cm`, { size: fsS, fill: '#2c46c9', bold: true });
   }
   // 墙长
-  if (!compact) {
-    line(0, -12.2, state.L, -12.2, { arrow: true, color: '#c9ced6' });
-    label(state.L / 2, -13.6, `可用墙面 ${num(state.L)} cm`, { size: fsS, fill: '#8a919c' });
-  }
+  line(0, -15, state.L, -15, { arrow: true, color: '#c9ced6' });
+  label(state.L / 2, -16.4, `可用墙面 ${num(state.L)} cm`, { size: fsS, fill: '#8a919c' });
 
   // 深度
-  if (!compact && has) {
+  if (compact && has) {
+    if (deepM.d - shallowM.d > 0.05 && state.L > TW + 12) {
+      const d1 = shallowM.d, d2 = deepM.d, bx = TW + 4;
+      line(bx, REAR + d1, bx, REAR + d2, { arrow: true, color: '#c2410c' });
+      labelV(bx + 2.6, REAR + d1 + (d2 - d1) / 2, `凸出 ${num(d2 - d1)}`, { fill: '#c2410c', bold: true });
+    }
+  } else if (!compact && has) {
     line(-9, REAR, -9, REAR + m0.d, { arrow: true, color: dcolor(m0) });
     label(-10.5, REAR + m0.d / 2, `${m0.name} ${num(m0.d)}`, { anchor: 'end', size: fsS, fill: dcolor(m0), bold: true });
     if (machines.length > 1) {
@@ -288,7 +306,9 @@ function render() {
   }
 
   // 走廊净宽
-  if (!compact) {
+  if (compact) {
+    labelV(state.L - 3, state.W / 2, `净宽 ${num(state.W)}`, { fill: '#4b5563' });
+  } else {
     line(state.L + 9, 0, state.L + 9, state.W, { arrow: true });
     label(state.L + 11, state.W / 2, `净宽 ${num(state.W)}`, { anchor: 'start', size: fsS });
   }
@@ -344,7 +364,7 @@ function render() {
       x1: X(hx), y1: Y(hy), x2: X(t[0]), y2: Y(t[1]),
       stroke: '#6d4dff', 'stroke-width': Math.max(2, 3 * k), 'stroke-linecap': 'butt'
     }, null, doorG);
-    label(Math.min(Math.max(t[0], 11), state.L - 11), Math.min(t[1] + 4, state.W - 3),
+    label(Math.min(Math.max(t[0], 11), state.L - 11), Math.min(t[1] + 4, state.W - (compact ? 4.5 : 3)),
       `门开 ${state.angle}°`, { size: fsS, fill: '#6d4dff', bold: true });
 
     if (state.mode === 'side') {
@@ -462,6 +482,11 @@ render();
 </script>
 </body>
 </html>
+
+
+
+
+
 
 
 
