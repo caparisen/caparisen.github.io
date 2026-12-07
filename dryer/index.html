@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>走廊布置：洗衣机与干衣机并排（俯视 1:1）</title>
+<style>
+  :root{
+    --ink:#1d2129; --line:#c9ced6; --mute:#6b7280;
+    --wash:#c9ddf7; --dry:#ffd9c2; --aisle:#dcf3e4; --warn:#d93025;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.5 system-ui,"Microsoft YaHei","PingFang SC",sans-serif;color:var(--ink);background:#fff}
+  main{max-width:1180px;margin:0 auto;padding:22px 20px 40px}
+  h1{font-size:17px;font-weight:600;margin:0 0 18px}
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px;align-items:start}
+  @media (max-width:880px){.layout{grid-template-columns:1fr}}
+  .stage{border:1px solid var(--line);border-radius:8px;padding:8px;background:#fafbfc;overflow:hidden}
+  .stage svg{display:block;width:100%;height:auto}
+  .panel{display:flex;flex-direction:column;gap:16px}
+  .group{display:flex;flex-direction:column;gap:7px}
+  .group>.lbl{font-size:12px;color:var(--mute)}
+  .seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .seg button{flex:1;padding:6px 8px;border:0;background:#fff;font:inherit;font-size:13px;cursor:pointer;color:var(--ink)}
+  .seg button+button{border-left:1px solid var(--line)}
+  .seg button[aria-pressed="true"]{background:#eef2ff;color:#2c46c9;font-weight:600}
+  .seg button:disabled{color:#b6bcc6;cursor:not-allowed}
+  input[type=range]{width:100%;accent-color:#2c46c9}
+  .val{font-variant-numeric:tabular-nums}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{padding:6px 4px;text-align:left;border-bottom:1px solid #eceff3}
+  th{font-weight:500;color:var(--mute);font-size:11.5px}
+  tbody tr{cursor:pointer}
+  tbody tr:hover{background:#f6f8fb}
+  tbody tr[aria-selected="true"]{background:#eef2ff}
+  tbody tr[aria-selected="true"] td{font-weight:600}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  .out{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;border-top:1px solid #eceff3;padding-top:12px;font-size:12.5px}
+  .out div span{display:block;color:var(--mute);font-size:11.5px}
+  .out b{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+  .warn{color:var(--warn)}
+  .note{font-size:12px;color:var(--mute);margin:0}
+</style>
+</head>
+<body>
+<main>
+  <h1>洗衣机与干衣机并排布置（俯视，等比）</h1>
+  <div class="layout">
+    <section class="stage"><svg id="plan" xmlns="http://www.w3.org/2000/svg"></svg></section>
+
+    <aside class="panel">
+      <div class="group">
+        <div class="lbl">对比</div>
+        <div class="seg" id="has">
+          <button data-v="1" aria-pressed="true">有干衣机</button>
+          <button data-v="0" aria-pressed="false">无干衣机</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="lbl">布置</div>
+        <div class="seg" id="mode">
+          <button data-v="side" aria-pressed="true">并排</button>
+          <button data-v="single" aria-pressed="false">只放干衣机</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="lbl">洗衣机位置</div>
+        <div class="seg" id="side">
+          <button data-v="left" aria-pressed="true">左侧</button>
+          <button data-v="right" aria-pressed="false">右侧</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="lbl">门开角度 <span class="val" id="angleVal">90°</span></div>
+        <input type="range" id="angle" min="0" max="180" step="5" value="90">
+      </div>
+
+      <div class="group">
+        <div class="lbl">走廊净宽 <span class="val" id="wVal">114 cm</span></div>
+        <input type="range" id="w" min="100" max="160" step="1" value="114">
+      </div>
+
+      <div class="group">
+        <div class="lbl">可用墙面长度 <span class="val" id="lVal">180 cm</span></div>
+        <input type="range" id="l" min="130" max="360" step="1" value="180">
+      </div>
+
+      <div class="group">
+        <div class="lbl">行人 <span class="val" id="pVal">肩 54 · 厚 38</span></div>
+        <input type="range" id="shoulder" min="44" max="62" step="1" value="54">
+        <input type="range" id="body" min="24" max="46" step="1" value="38">
+      </div>
+
+      <div class="group">
+        <div class="lbl">干衣机</div>
+        <table>
+          <thead><tr><th>机型</th><th class="num">深</th></tr></thead>
+          <tbody id="models"></tbody>
+        </table>
+      </div>
+
+      <div class="out">
+        <div><span>占墙面</span><b id="oTotal">—</b></div>
+        <div><span>干衣机深</span><b id="oDepth">—</b></div>
+        <div><span>洗衣机深</span><b id="oWash">—</b></div>
+        <div><span>干衣机凸出</span><b id="oDiff">—</b></div>
+        <div><span>过道剩余</span><b id="oAisle">—</b></div>
+        <div><span>门开后余</span><b id="oDoor">—</b></div>
+        <div><span>两侧余量·正走</span><b id="oPass">—</b></div>
+        <div><span>两侧余量·侧身</span><b id="oSide">—</b></div>
+      </div>
+      <p class="note">洗衣机 595×435×845。两台背部各留 30mm，并排缝 15mm，门按 50cm。行人默认 110kg/170cm，<span id="noteFree">—</span></p>
+    </aside>
+  </div>
+</main>
+
+<script>
+const REAR = 3;      // 背部预留 cm
+const GAP  = 1.5;    // 并排缝 cm
+const DOOR_R = 50;   // 门半径 cm
+const WASHER = { w: 59.5, d: 43.5, name: '洗衣机' };
+const DRYERS = [
+  { name: '小天鹅 TH100-HL02T',      w: 59.5, d: 54.1 },
+  { name: '美的 MH100V11F',          w: 59.5, d: 54.1 },
+  { name: '东芝 DH-10T13BF',         w: 59.5, d: 54.4 },
+  { name: '小天鹅 小乌梅2.0 83PRO',   w: 59.5, d: 54.9 },
+  { name: '海尔 EHG100MATE36S',      w: 59.5, d: 55.0 }
+];
+
+const state = { mode: 'side', side: 'left', angle: 90, W: 114, L: 180, i: 1, shoulder: 54, body: 38, has: true };
+
+const $ = id => document.getElementById(id);
+const num = n => (Math.round(n * 10) / 10).toString();
+
+function buildTable() {
+  const tb = $('models');
+  tb.innerHTML = '';
+  DRYERS.forEach((d, i) => {
+    const tr = document.createElement('tr');
+    tr.setAttribute('aria-selected', String(i === state.i));
+    tr.innerHTML = `<td>${d.name}</td><td class="num">${num(d.d)}</td>`;
+    tr.onclick = () => { state.i = i; buildTable(); render(); };
+    tb.appendChild(tr);
+  });
+}
+
+function render() {
+  const d = DRYERS[state.i];
+  const svg = $('plan');
+
+  // 布置
+  const machines = [];
+  let total;
+  if (state.mode === 'side') {
+    total = WASHER.w + GAP + d.w;
+    const washX = state.side === 'left' ? 0 : d.w + GAP;
+    const dryX  = state.side === 'left' ? WASHER.w + GAP : 0;
+    machines.push({ ...WASHER, x: washX, fill: 'var(--wash)', kind: 'washer' });
+    machines.push({ w: d.w, d: d.d, x: dryX, fill: 'var(--dry)', kind: 'dryer', name: '干衣机' });
+  } else {
+    total = d.w;
+    machines.push({ w: d.w, d: d.d, x: 0, fill: 'var(--dry)', kind: 'dryer', name: '干衣机' });
+  }
+  const front = m => REAR + m.d;
+  const deepest = Math.max(...machines.map(front));
+  const aisle = state.W - deepest;
+  const has = state.has;
+  const shown = has ? machines : machines.filter(m => m.kind !== 'dryer');
+  const SW = shown.length ? Math.max(...shown.map(m => m.x + m.w)) : 0;
+  const DP = shown.length ? Math.max(...shown.map(m => REAR + m.d)) : 0;
+  const TW = SW;
+  const AI = state.W - DP;
+
+  // 画布范围
+  const xMin = -42, xMax = Math.max(state.L, total) + 30;
+  const yMin = -22, yMax = state.W + 26;
+  const availW = Math.max(320, svg.parentElement.clientWidth - 16);
+  const k = Math.min(availW / (xMax - xMin), 620 / (yMax - yMin));
+  const pw = (xMax - xMin) * k, ph = (yMax - yMin) * k;
+  const X = x => (x - xMin) * k;
+  const Y = y => (y - yMin) * k;
+  const fs = Math.max(10.5, Math.min(15, k * 3.2));
+  const fsS = Math.max(9.5, fs * 0.82);
+
+  svg.setAttribute('viewBox', `0 0 ${pw} ${ph}`);
+  svg.setAttribute('width', pw);
+  svg.setAttribute('height', ph);
+  svg.innerHTML = `
+    <defs>
+      <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/>
+      </marker>
+      <clipPath id="fl"><rect x="${X(0)}" y="${Y(0)}" width="${state.L * k}" height="${state.W * k}"/></clipPath>
+    </defs>`;
+
+  const el = (tag, attrs, text, parent) => {
+    const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [a, v] of Object.entries(attrs || {})) n.setAttribute(a, v);
+    if (text != null) n.textContent = text;
+    (parent || svg).appendChild(n);
+    return n;
+  };
+  const label = (x, y, t, o = {}) => el('text', {
+    x: X(x), y: Y(y), 'text-anchor': o.anchor || 'middle',
+    'font-size': o.size || fsS, fill: o.fill || '#4b5563',
+    'font-weight': o.bold ? 600 : 400, 'dominant-baseline': o.base || 'auto',
+    'paint-order': 'stroke', stroke: '#fff', 'stroke-width': 3, 'stroke-linejoin': 'round'
+  }, t);
+  const line = (x1, y1, x2, y2, o = {}) => el('line', {
+    x1: X(x1), y1: Y(y1), x2: X(x2), y2: Y(y2),
+    stroke: o.color || '#6b7280', 'stroke-width': o.w || 1,
+    'stroke-dasharray': o.dash || 'none', 'marker-start': o.arrow ? 'url(#a)' : '',
+    'marker-end': o.arrow ? 'url(#a)' : ''
+  });
+
+  // 地面与墙
+  el('rect', { x: X(0), y: Y(0), width: state.L * k, height: state.W * k, fill: '#f4f6f8' });
+  el('rect', { x: X(0), y: Y(DP), width: state.L * k, height: Math.max(0, AI) * k, fill: 'var(--aisle)' });
+  el('rect', { x: X(-3), y: Y(-2.4), width: (Math.max(state.L, TW) + 6) * k, height: 2.4 * k, fill: '#2b2f36' });
+  el('rect', { x: X(-3), y: Y(state.W), width: (Math.max(state.L, TW) + 6) * k, height: 2.4 * k, fill: '#2b2f36' });
+
+  const washerM = machines.find(m => m.kind === 'washer');
+  const m0 = machines.find(m => m.x === 0);
+  const deepM = machines.reduce((a, b) => (a.d >= b.d ? a : b));
+  const shallowM = machines.reduce((a, b) => (a.d <= b.d ? a : b));
+  const dcolor = m => (m.kind === 'washer' ? '#3f5f95' : '#1d2129');
+
+  if (has) {
+    el('rect', { x: X(0), y: Y(0), width: TW * k, height: REAR * k, fill: '#e3e6ea' });
+    if (machines.length > 1) {
+      el('line', {
+        x1: X(-13), y1: Y(REAR + shallowM.d), x2: X(TW + 26), y2: Y(REAR + shallowM.d),
+        stroke: '#aab2bf', 'stroke-width': 1, 'stroke-dasharray': '5 4'
+      });
+    }
+  }
+
+  // 机器
+  for (const m of machines) {
+    if (!has && m.kind === 'dryer') {
+      el('rect', {
+        x: X(m.x), y: Y(REAR), width: m.w * k, height: m.d * k,
+        fill: 'none', stroke: '#b0b7c2', 'stroke-width': 1.2, 'stroke-dasharray': '4 4', rx: 2
+      });
+      label(m.x + m.w / 2, REAR + m.d / 2, m.name, { fill: '#a3aab5', size: fsS });
+      continue;
+    }
+    el('rect', {
+      x: X(m.x), y: Y(REAR), width: m.w * k, height: m.d * k,
+      fill: m.fill, stroke: '#2b2f36', 'stroke-width': 1.4, rx: 2
+    });
+    label(m.x + m.w / 2, REAR + m.d / 2 - 1.2, m.name, { bold: true, fill: '#1d2129', size: fs });
+    label(m.x + m.w / 2, REAR + m.d / 2 + 3.4, `宽 ${num(m.w)}`, { size: fsS });
+  }
+
+  // 并排总宽
+  if (has && state.mode === 'side') {
+    line(0, -6, TW, -6, { arrow: true, color: '#9aa1ab' });
+    label(TW / 2, -7.6, `并排总宽 ${num(TW)} cm`, { size: fsS, fill: '#2c46c9', bold: true });
+  }
+  // 墙长
+  line(0, -12.2, state.L, -12.2, { arrow: true, color: '#c9ced6' });
+  label(state.L / 2, -13.6, `可用墙面 ${num(state.L)} cm`, { size: fsS, fill: '#8a919c' });
+
+  // 深度
+  if (has) {
+    line(-9, REAR, -9, REAR + m0.d, { arrow: true, color: dcolor(m0) });
+    label(-10.5, REAR + m0.d / 2, `${m0.name} ${num(m0.d)}`, { anchor: 'end', size: fsS, fill: dcolor(m0), bold: true });
+    if (machines.length > 1) {
+      const m1 = machines.find(m => m !== m0);
+      line(TW + 4, REAR, TW + 4, REAR + m1.d, { arrow: true, color: dcolor(m1) });
+      label(TW + 5.5, REAR + m1.d / 2, `${m1.name} ${num(m1.d)}`, { anchor: 'start', size: fsS, bold: true, fill: dcolor(m1) });
+      const diff = deepM.d - shallowM.d;
+      if (diff > 0.05) {
+        line(TW + 15, REAR + shallowM.d, TW + 15, DP, { arrow: true, color: '#c2410c' });
+        label(TW + 16.5, REAR + shallowM.d + diff / 2 + 1, `凸出 ${num(diff)}`, { anchor: 'start', size: fsS, fill: '#c2410c', bold: true });
+      }
+    }
+  } else if (washerM) {
+    line(washerM.x - 3.5, REAR, washerM.x - 3.5, REAR + washerM.d, { arrow: true, color: '#3f5f95' });
+    label(washerM.x - 5, REAR + washerM.d / 2, `洗衣机 ${num(washerM.d)}`, { anchor: 'end', size: fsS, fill: '#3f5f95', bold: true });
+  }
+
+  // 走廊净宽
+  line(state.L + 9, 0, state.L + 9, state.W, { arrow: true });
+  label(state.L + 11, state.W / 2, `净宽 ${num(state.W)}`, { anchor: 'start', size: fsS });
+
+  // 过道
+  if (shown.length && AI > 0) {
+    line(state.L + 2.5, DP, state.L + 2.5, state.W, { arrow: true, color: '#2e7d4f' });
+    label(state.L + 4, DP + AI / 2, `过道 ${num(AI)} cm`, { anchor: 'start', size: fsS, fill: '#2e7d4f', bold: true });
+  } else if (shown.length) {
+    label(state.L / 2, (DP + state.W) / 2, '过道被占满', { fill: '#d93025', bold: true });
+  }
+
+  // 行人
+  const passW = (AI - state.shoulder) / 2;
+  const passS = (AI - state.body) / 2;
+  {
+    const cx = Math.max(SW + 7, Math.min(SW + (state.L - SW) / 2, state.L - 9));
+    const cy = DP + AI / 2;
+    const col = passW < 0 ? '#d93025' : passW < 3 ? '#c2410c' : '#8a5b68';
+    el('ellipse', {
+      cx: X(cx), cy: Y(cy), rx: (state.body / 2) * k, ry: (state.shoulder / 2) * k,
+      fill: '#f9d5dc', 'fill-opacity': 0.9, stroke: col, 'stroke-width': 1.4
+    });
+    label(cx, cy - 1.2, `肩 ${state.shoulder}`, { size: fsS, fill: col, bold: true });
+    label(cx, cy + 4.4, `厚 ${state.body}`, { size: fsS * 0.9, fill: '#8a5b68' });
+  }
+
+  const th = state.angle * Math.PI / 180;
+
+  if (has) {
+    const dryer = machines.find(m => m.kind === 'dryer');
+    const hingeRight = state.mode === 'side' ? state.side === 'left' : true;
+    const hx = hingeRight ? dryer.x + dryer.w - 4.5 : dryer.x + 4.5;
+    const hy = REAR + dryer.d;
+    const dir = hingeRight ? -1 : 1;
+    const tip = (t) => [hx + dir * DOOR_R * Math.cos(t), hy + DOOR_R * Math.sin(t)];
+    const doorG = el('g', { 'clip-path': 'url(#fl)' });
+
+    let path = `M ${X(hx)} ${Y(hy)} L ${X(tip(0)[0])} ${Y(tip(0)[1])}`;
+    for (let a = 0; a <= th + 1e-6; a += Math.PI / 36) {
+      const p = tip(a);
+      path += ` L ${X(p[0])} ${Y(p[1])}`;
+    }
+    path += ' Z';
+    el('path', { d: path, fill: '#8b6bff', 'fill-opacity': 0.12, stroke: 'none' }, null, doorG);
+
+    const t = tip(th);
+    el('line', {
+      x1: X(hx), y1: Y(hy), x2: X(t[0]), y2: Y(t[1]),
+      stroke: '#6d4dff', 'stroke-width': Math.max(2, 3 * k), 'stroke-linecap': 'butt'
+    }, null, doorG);
+    label(Math.min(Math.max(t[0], 11), state.L - 11), Math.min(t[1] + 4, state.W - 3),
+      `门开 ${state.angle}°`, { size: fsS, fill: '#6d4dff', bold: true });
+
+    if (state.mode === 'side') {
+      const wash = machines.find(m => m.kind === 'washer');
+      const wr = state.side === 'left' ? wash.x + 4.5 : wash.x + wash.w - 4.5;
+      const wdir = state.side === 'left' ? 1 : -1;
+      el('line', {
+        x1: X(wr), y1: Y(REAR + wash.d), x2: X(wr), y2: Y(REAR + wash.d + DOOR_R),
+        stroke: '#c3c8d0', 'stroke-width': Math.max(1.2, 2.2 * k), 'stroke-linecap': 'butt'
+      }, null, doorG);
+      let p2 = '';
+      for (let a = 0; a <= Math.PI / 2 + 1e-6; a += Math.PI / 36) {
+        p2 += `${p2 ? 'L' : 'M'} ${X(wr + wdir * DOOR_R * Math.cos(a))} ${Y(REAR + wash.d + DOOR_R * Math.sin(a))} `;
+      }
+      el('path', { d: p2, fill: 'none', stroke: '#9aa1ab', 'stroke-width': 1, 'stroke-dasharray': '3 3' }, null, doorG);
+    }
+  }
+
+  // 超出墙长
+  if (has && TW > state.L + 0.01) {
+    el('line', { x1: X(state.L), y1: Y(-2.4), x2: X(state.L), y2: Y(state.W), stroke: '#d93025', 'stroke-width': 1.6, 'stroke-dasharray': '5 4' });
+    label(state.L - 2, state.W + 8, `超出墙面 ${num(TW - state.L)} cm`, { anchor: 'end', fill: '#d93025', bold: true, size: fsS });
+  }
+
+  // 比例尺
+  const bx = 0, by = state.W + 14;
+  el('line', { x1: X(bx), y1: Y(by), x2: X(bx + 50), y2: Y(by), stroke: '#1d2129', 'stroke-width': 1.6 });
+  el('line', { x1: X(bx), y1: Y(by), x2: X(bx), y2: Y(by - 2), stroke: '#1d2129', 'stroke-width': 1.6 });
+  el('line', { x1: X(bx + 50), y1: Y(by), x2: X(bx + 50), y2: Y(by - 2), stroke: '#1d2129', 'stroke-width': 1.6 });
+  label(bx + 25, by - 1.6, '50 cm', { size: fsS, fill: '#1d2129' });
+
+  // 读数
+  $('oPass').textContent = num(passW) + ' cm';
+  $('oPass').className = passW < 3 ? 'warn' : '';
+  $('oSide').textContent = num(passS) + ' cm';
+  $('oSide').className = passS < 3 ? 'warn' : '';
+  $('noteFree').textContent = state.has
+    ? `不放干衣机时过道 114，正走各 ${num((state.W - state.shoulder) / 2)}、侧身各 ${num((state.W - state.body) / 2)} cm。`
+    : '当前是只留洗衣机的状态。';
+
+  if (has) {
+    $('oTotal').textContent = num(TW) + ' cm';
+    $('oDepth').textContent = num(d.d) + ' cm';
+    $('oWash').textContent = washerM ? num(washerM.d) + ' cm' : '—';
+    $('oDiff').textContent = washerM ? num(d.d - washerM.d) + ' cm' : '—';
+    const oa = $('oAisle');
+    oa.textContent = num(AI) + ' cm';
+    oa.className = AI < 55 ? 'warn' : '';
+    const pass = AI - DOOR_R * Math.sin(th);
+    const od = $('oDoor');
+    od.textContent = num(pass) + ' cm';
+    od.className = pass < 10 ? 'warn' : '';
+  } else {
+    $('oTotal').textContent = SW > 0 ? num(SW) + ' cm' : '—';
+    $('oDepth').textContent = '—';
+    $('oWash').textContent = washerM ? num(washerM.d) + ' cm' : '—';
+    $('oDiff').textContent = '—';
+    const oa = $('oAisle');
+    oa.textContent = num(AI) + ' cm';
+    oa.className = AI < 55 ? 'warn' : '';
+    $('oDoor').textContent = '—';
+    $('oDoor').className = '';
+  }
+}
+
+// 交互
+$('has').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  state.has = b.dataset.v === '1';
+  [...$('has').children].forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  render();
+});
+$('mode').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  state.mode = b.dataset.v;
+  [...$('mode').children].forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  $('side').querySelectorAll('button').forEach(x => x.disabled = state.mode === 'single');
+  render();
+});
+$('side').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  state.side = b.dataset.v;
+  [...$('side').children].forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  render();
+});
+$('angle').addEventListener('input', e => {
+  state.angle = +e.target.value;
+  $('angleVal').textContent = state.angle + '°';
+  render();
+});
+$('shoulder').addEventListener('input', e => {
+  state.shoulder = +e.target.value;
+  $('pVal').textContent = `肩 ${state.shoulder} · 厚 ${state.body}`;
+  render();
+});
+$('body').addEventListener('input', e => {
+  state.body = +e.target.value;
+  $('pVal').textContent = `肩 ${state.shoulder} · 厚 ${state.body}`;
+  render();
+});
+$('w').addEventListener('input', e => {
+  state.W = +e.target.value;
+  $('wVal').textContent = state.W + ' cm';
+  render();
+});
+$('l').addEventListener('input', e => {
+  state.L = +e.target.value;
+  $('lVal').textContent = state.L + ' cm';
+  render();
+});
+window.addEventListener('resize', render);
+
+buildTable();
+render();
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
